@@ -1,0 +1,13 @@
+# Render Blueprint — New > Blueprint, then pick this repository
+services:
+  - type: web
+    name: memorial-park
+    runtime: docker
+    plan: free
+    healthCheckPath: /lcem.html
+    autoDeploy: true
+    # To keep data permanently, switch to a paid plan and uncomment:
+    # disk:
+    #   name: memorial-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

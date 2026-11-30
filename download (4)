@@ -1,0 +1,10 @@
+.git
+.github
+*.md
+render.yaml
+datafile/data/*.php
+datafile/data/*.tmp
+datafile/uploads/*.jpg
+datafile/uploads/*.png
+datafile/uploads/*.webp
+datafile/uploads/*.gif

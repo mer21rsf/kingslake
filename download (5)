@@ -1,0 +1,7 @@
+# live data and uploads stay on the server, never in GitHub
+datafile/data/*.php
+datafile/data/*.tmp
+datafile/uploads/*
+!datafile/uploads/.htaccess
+!datafile/uploads/web.config
+!datafile/uploads/index.html
