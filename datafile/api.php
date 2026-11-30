@@ -6,6 +6,14 @@
 // ---- First login (used only when no users exist yet). CHANGE THE PASSWORD after your first login. ----
 define('DEFAULT_ADMIN_USER', 'admin');
 define('DEFAULT_ADMIN_PASS', 'Lon3lyWoods2026');
+// Test accounts created on a fresh install (for client demos). Remove or disable them in Admin > Users before going live.
+$DEFAULT_TEST_USERS = [
+  ['u' => 'testadmin', 'name' => 'Test Admin', 'role' => 'admin', 'pass' => 'TestAdmin1', 'rate' => ''],
+  ['u' => 'testmanager', 'name' => 'Test Manager', 'role' => 'manager', 'pass' => 'TestManager1', 'rate' => ''],
+  ['u' => 'salesagent', 'name' => 'Sales Agent (Test)', 'role' => 'agent', 'pass' => 'SalesAgent1', 'rate' => 5, 'phone' => '0917 000 1111'],
+  ['u' => 'accounting', 'name' => 'Accounting (Test)', 'role' => 'accounting', 'pass' => 'Accounting1', 'rate' => ''],
+  ['u' => 'salesdept', 'name' => 'Sales Department (Test)', 'role' => 'sales', 'pass' => 'SalesDept1', 'rate' => ''],
+];
 
 error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED);
 ini_set('display_errors', '0');
@@ -60,10 +68,32 @@ function seed() {
   if (!$j) fail('seed.js is not valid', 500);
   return $j;
 }
+// optional sample activity (datafile/demo.js) for client demos
+function demo_data() {
+  $s = @file_get_contents(__DIR__ . '/demo.js'); if (!$s) return null;
+  $a = strpos($s, '{'); $b = strrpos($s, '}'); $j = json_decode(substr($s, $a, $b - $a + 1), true);
+  return is_array($j) ? $j : null;
+}
+function install_fresh() {
+  $sd = seed(); $site = ['settings' => $sd['settings'], 'world' => $sd['world'], 'groups' => $sd['groups'], 'lots' => $sd['lots']];
+  $dm = demo_data();
+  if ($dm) {
+    $lp = isset($dm['lotPatch']) ? $dm['lotPatch'] : [];
+    foreach ($site['lots'] as &$l) if (isset($lp[$l['id']])) $l = array_merge($l, $lp[$l['id']]); unset($l);
+    save('requests', isset($dm['requests']) ? $dm['requests'] : []); save('sales', isset($dm['sales']) ? $dm['sales'] : []);
+    save('chats', !empty($dm['chats']) ? $dm['chats'] : (object)[]);
+  } else { save('requests', []); save('sales', []); save('chats', (object)[]); }
+  save('site', $site);
+  return $site;
+}
 $site = load('site');
-if (!$site) { $sd = seed(); $site = ['settings' => $sd['settings'], 'world' => $sd['world'], 'groups' => $sd['groups'], 'lots' => $sd['lots']]; save('site', $site); }
+if (!$site) $site = install_fresh();
 $users = load('users');
-if (!$users) { $users = [['u' => DEFAULT_ADMIN_USER, 'name' => 'Site Admin', 'role' => 'admin', 'h' => password_hash(DEFAULT_ADMIN_PASS, PASSWORD_DEFAULT), 'active' => true, 'created' => now()]]; save('users', $users); }
+if (!$users) {
+  $users = [['u' => DEFAULT_ADMIN_USER, 'name' => 'Site Admin', 'role' => 'admin', 'h' => password_hash(DEFAULT_ADMIN_PASS, PASSWORD_DEFAULT), 'active' => true, 'created' => now()]];
+  foreach ($DEFAULT_TEST_USERS as $t) { $h = password_hash($t['pass'], PASSWORD_DEFAULT); unset($t['pass']); $users[] = array_merge($t, ['h' => $h, 'active' => true, 'created' => now()]); }
+  save('users', $users);
+}
 $BIZ0 = ['reservationFee' => 5000, 'holdDays' => 30, 'defaultRate' => 5, 'autoAssign' => true, 'notifyEmail' => '', 'rr' => 0, 'dpPercent' => 20, 'dpDueDays' => 7,
   'taxName' => 'VAT', 'taxRate' => 12, 'taxApply' => true, 'taxOnReceipt' => true,
   'fees' => [['name' => 'Documentation & processing fee', 'type' => 'fixed', 'v' => 3500], ['name' => 'Perpetual care fee', 'type' => 'percent', 'v' => 5]]];
@@ -518,9 +548,7 @@ if ($a === 'import') {
 
 if ($a === 'reset') {
   need('system');
-  $sd = seed();
-  save('site', ['settings' => $sd['settings'], 'world' => $sd['world'], 'groups' => $sd['groups'], 'lots' => $sd['lots']]);
-  save('requests', []); save('chats', (object)[]); save('sales', []);
+  install_fresh();
   out([]);
 }
 

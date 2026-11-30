@@ -278,7 +278,7 @@
     },
     reset(d, me) {
       if (!can('system')) deny();
-      const keepU = d.users; const s = clone(window.LCEM_SEED);
+      const keepU = d.users; const s = Store.fresh();
       Object.keys(d).forEach(k => delete d[k]); Object.assign(d, s); ensureDb(d); d.users = keepU;
     }
   };
@@ -1307,7 +1307,7 @@
       <div class="box"><h3 style="margin-top:0">Change my password</h3><form id="pwF" class="fgrid"><label>Current password<input name="old" type="password" required autocomplete="current-password"></label><label>New password (min 8)<input name="new" type="password" minlength="8" required autocomplete="new-password"></label><label>Repeat new password<input name="new2" type="password" required autocomplete="new-password"></label><div><button class="btn" style="margin-top:18px">Update password</button></div></form></div>
       ${can('system') ? `<div class="box"><h3 style="margin-top:0">Backup &amp; restore</h3><p class="hint">Download all data (settings, lots, requests, chats, sales, users) as one file. Keep backups regularly.</p>
         <div class="row-f"><button class="btn" id="bkD">⬇ Download backup</button><label class="btn btn-line" style="cursor:pointer">⬆ Restore from file<input type="file" accept=".json,application/json" id="bkU" hidden></label></div></div>
-        <div class="box"><h3 style="margin-top:0">Reset to demo layout</h3><p class="hint">Replaces lots, settings, requests, chats and sales with the original demo data. User accounts are kept.</p><button class="btn btn-red" id="rst">Reset data…</button></div>` : ''}
+        <div class="box"><h3 style="margin-top:0">Reset to demo layout</h3><p class="hint">Replaces lots, settings, requests, chats and sales with the original Kingslake demo data. User accounts are kept.</p><button class="btn btn-red" id="rst">Reset data…</button></div>` : ''}
       <div class="box"><h3 style="margin-top:0">System</h3><p class="hint">Mode: <b>${Store.mode === 'server' ? 'PHP server — data saved in datafile/data/' : 'Demo — data saved only in this browser'}</b></p></div>`;
       $('#pwF').onsubmit = async e => {
         e.preventDefault(); const f = e.target; if (f.new.value !== f.new2.value) return toast('New passwords do not match');

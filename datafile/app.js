@@ -4,7 +4,7 @@
   const API = 'datafile/api.php';
   // Demo-mode (no PHP) default login: admin / temporary password (stored only as a salted SHA-256 hash). On a PHP server the password is set in api.php.
   window.LCEM_ADMIN_H = '55c329e9cbe64548e95328fbede67f2acf3549efd6e25b14ed3a41e78fb0d94e';
-  const LKEY = 'lcem_db_v1';
+  const LKEY = 'lcem_db_v2';
   const $ = s => document.querySelector(s);
   const clone = o => JSON.parse(JSON.stringify(o));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,6 +21,7 @@
         const j = await r.json();
         if (j && j.ok && j.php) this.mode = 'server';
       } catch (e) { this.mode = 'local'; }
+      if (this.mode === 'local' && !window.LCEM_DEMO) await new Promise(res => { const sc = document.createElement('script'); sc.src = 'datafile/demo.js'; sc.onload = sc.onerror = res; document.head.appendChild(sc); });
       return this.mode;
     },
     async post(a, body) {
@@ -34,11 +35,19 @@
       if (this._mem) return this._mem;
       let d = null;
       try { d = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch (e) { }
-      if (!d) { d = clone(window.LCEM_SEED); d.requests = []; d.chats = {}; d.sales = []; }
+      if (!d) d = this.fresh();
       if (!d.users) d.users = [{ u: 'admin', name: 'Site Admin', role: 'admin', h: window.LCEM_ADMIN_H, active: true }];
       if (!d.biz) d.biz = { reservationFee: 5000, holdDays: 30, defaultRate: 5, autoAssign: true, notifyEmail: '', rr: 0, dpPercent: 20, dpDueDays: 7 };
       d.sales = d.sales || []; delete d.pass;
       this._mem = d; return d;
+    },
+    // a fresh database: Kingslake layout + sample activity (demo.js) when present
+    fresh() {
+      const d = clone(window.LCEM_SEED), dm = window.LCEM_DEMO ? clone(window.LCEM_DEMO) : null;
+      d.requests = dm ? dm.requests : []; d.sales = dm ? dm.sales : []; d.chats = dm ? dm.chats : {};
+      if (dm && dm.lotPatch) d.lots.forEach(l => { if (dm.lotPatch[l.id]) Object.assign(l, dm.lotPatch[l.id]); });
+      d.users = [{ u: 'admin', name: 'Site Admin', role: 'admin', h: window.LCEM_ADMIN_H, active: true }].concat(dm && dm.users ? dm.users : []);
+      return d;
     },
     save(d) {
       this._mem = d;
