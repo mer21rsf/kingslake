@@ -4,7 +4,7 @@
   const API = 'datafile/api.php';
   // Demo-mode (no PHP) default login: admin / temporary password (stored only as a salted SHA-256 hash). On a PHP server the password is set in api.php.
   window.LCEM_ADMIN_H = '55c329e9cbe64548e95328fbede67f2acf3549efd6e25b14ed3a41e78fb0d94e';
-  const LKEY = 'lcem_db_v1';
+  const LKEY = 'lcem_db_v2';
   const $ = s => document.querySelector(s);
   const clone = o => JSON.parse(JSON.stringify(o));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,6 +21,7 @@
         const j = await r.json();
         if (j && j.ok && j.php) this.mode = 'server';
       } catch (e) { this.mode = 'local'; }
+      if (this.mode === 'local' && !window.LCEM_DEMO) await new Promise(res => { const sc = document.createElement('script'); sc.src = 'datafile/demo.js'; sc.onload = sc.onerror = res; document.head.appendChild(sc); });
       return this.mode;
     },
     async post(a, body) {
@@ -34,11 +35,19 @@
       if (this._mem) return this._mem;
       let d = null;
       try { d = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch (e) { }
-      if (!d) { d = clone(window.LCEM_SEED); d.requests = []; d.chats = {}; d.sales = []; }
+      if (!d) d = this.fresh();
       if (!d.users) d.users = [{ u: 'admin', name: 'Site Admin', role: 'admin', h: window.LCEM_ADMIN_H, active: true }];
       if (!d.biz) d.biz = { reservationFee: 5000, holdDays: 30, defaultRate: 5, autoAssign: true, notifyEmail: '', rr: 0, dpPercent: 20, dpDueDays: 7 };
       d.sales = d.sales || []; delete d.pass;
       this._mem = d; return d;
+    },
+    // a fresh database: Kingslake layout + sample activity (demo.js) when present
+    fresh() {
+      const d = clone(window.LCEM_SEED), dm = window.LCEM_DEMO ? clone(window.LCEM_DEMO) : null;
+      d.requests = dm ? dm.requests : []; d.sales = dm ? dm.sales : []; d.chats = dm ? dm.chats : {};
+      if (dm && dm.lotPatch) d.lots.forEach(l => { if (dm.lotPatch[l.id]) Object.assign(l, dm.lotPatch[l.id]); });
+      d.users = [{ u: 'admin', name: 'Site Admin', role: 'admin', h: window.LCEM_ADMIN_H, active: true }].concat(dm && dm.users ? dm.users : []);
+      return d;
     },
     save(d) {
       this._mem = d;
@@ -108,7 +117,8 @@
     document.title = S.siteName + ' — Lots for Sale';
     document.documentElement.style.setProperty('--brand', S.themeColor || '#2f6b4f');
     const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = S.themeColor || '#2f6b4f';
-    $('#siteName').textContent = S.siteName; $('#logoText').textContent = S.logoText || S.siteName.split(/\s+/).map(w => w[0]).join('').slice(0, 3);
+    $('#siteName').textContent = S.siteName; const lg = $('#logoText');
+    if (S.logoImage) { lg.className = 'logo-img'; lg.innerHTML = `<img src="${esc(S.logoImage)}" alt="${esc(S.siteName)}">`; $('#siteName').hidden = true; } else { $('#siteName').hidden = false; lg.className = 'logo'; lg.textContent = S.logoText || S.siteName.split(/\s+/).map(w => w[0]).join('').slice(0, 3); }
     const an = $('#announce'); an.hidden = !S.announcement; an.textContent = S.announcement || '';
     $('#tagline').textContent = S.tagline || ''; $('#heroTitle').textContent = S.heroTitle || ''; $('#heroSub').textContent = S.heroSubtitle || '';
     const hb = $('#heroBg');
@@ -118,7 +128,7 @@
     $('#stats').innerHTML = `<div class="stat"><b>${av}</b><span>Lots available</span></div><div class="stat"><b>${lots.length}</b><span>Total lots</span></div>` + (isFinite(minP) ? `<div class="stat"><b>${money(minP)}</b><span>Starting price</span></div>` : '');
     $('#typeCards').innerHTML = (S.lotTypes || []).map((t, i) => {
       const n = lots.filter(l => l.type === t.name && l.status === 'available').length;
-      return `<div class="card tcard"><h3>${esc(t.name)}</h3><div class="sz">${esc(t.size)}</div><div class="pr"><small>from </small>${money(t.price)}</div><div class="av">${n} available</div><p>${esc(t.desc)}</p><button class="btn btn-line btn-sm" data-type="${i}">View on map</button></div>`;
+      return `<div class="card tcard">${t.img ? `<img class="timg" src="${esc(t.img)}" alt="">` : ''}<h3>${esc(t.name)}</h3><div class="sz">${esc(t.size)}</div><div class="pr"><small>from </small>${money(t.price)}</div><div class="av">${n} available</div><p>${esc(t.desc)}</p><button class="btn btn-line btn-sm" data-type="${i}">View on map</button></div>`;
     }).join('');
     $('#aboutText').textContent = S.about || '';
     $('#features').innerHTML = (S.features || []).map(f => `<div><div class="ic">${esc(f.icon)}</div><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></div>`).join('');

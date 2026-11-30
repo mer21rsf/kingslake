@@ -31,3 +31,16 @@ On Linux you can run: `sudo bash datafile/setup-linux.sh /var/www/html`
 | Agent / Employee | talk to assigned clients, forward reservations to Sales, visits, chat |
 
 First login: user `admin`, password set in `datafile/api.php` (`DEFAULT_ADMIN_PASS`). Change it after logging in.
+
+## Test accounts (created on a fresh install)
+| Username | Password | Role |
+|---|---|---|
+| admin | (see api.php) | Site Admin |
+| TestAdmin | TestAdmin1 | Site Admin |
+| TestManager | TestManager1 | Manager (prices, tax & fees, approvals) |
+| salesdept | SalesDept1 | Sales Department |
+| Accounting | Accounting1 | Sales Accounting |
+| SalesAgent | SalesAgent1 | Agent |
+
+Sample activity (sales, reservations, payments, chats) comes from `datafile/demo.js`.
+Before going live: delete `datafile/demo.js`, disable the test users, and reset the data.

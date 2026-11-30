@@ -292,6 +292,7 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
     bounds() {
       const w = this.world || {};
       if (w.mapImage && w.mapW) { const W = +w.mapW, D = +(w.mapH || w.mapW * .75); return { x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2 }; }
+      if (w.boundary && w.boundary.length > 2) { const xs = w.boundary.map(p => p[0]), zs = w.boundary.map(p => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }
       const W = +w.w || 200, D = +w.d || 200; return { x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2 };
     }
     setLots(lots) { this.lots = lots; this._buildLots(); if (this.sel) { const l = lots.find(x => x.id === this.sel.id); this.sel = l || null; this._buildSel(); } this.dirty = true; }
@@ -307,10 +308,17 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
         g.cone(Math.cos(a) * d, -1, Math.sin(a) * d, 70 + R() * 90, 25 + R() * 45, 9, COL.hill);
       }
       const W = B.x1 - B.x0, D = B.z1 - B.z0;
-      if (!hasMap) g.box((B.x0 + B.x1) / 2, -.04, (B.z0 + B.z1) / 2, W, .045, D, COL.lawn);
+      const BND = w.boundary && w.boundary.length > 2 ? w.boundary : null, inside = (x, z) => !BND || pointInPoly(x, z, BND);
+      if (!hasMap) { if (BND) g.extrude(BND, -.045, .004, COL.lawn); else g.box((B.x0 + B.x1) / 2, -.04, (B.z0 + B.z1) / 2, W, .045, D, COL.lawn); }
       const occupied = []; // rects/segments to keep trees off
+      const BLK = (!hasMap && w.blocks) ? w.blocks : [];
+      // garden blocks traced from the site plan: lawn pad with a stone curb
+      BLK.forEach(poly => {
+        g.extrude(poly, -.03, .02, [.43, .66, .37]);
+        for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; g.seg(a[0], a[1], b[0], b[1], .45, -.03, .1, COL.stone); }
+      });
       // group walkways
-      if (!hasMap) {
+      if (!hasMap && !BLK.length) {
         const bb = {};
         this.lots.forEach(l => { const b = bb[l.g] || (bb[l.g] = [1e9, 1e9, -1e9, -1e9]); l.poly.forEach(p => { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }); });
         Object.values(bb).forEach(b => {
@@ -325,6 +333,22 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
         g.seg(x1 - ex, z1 - ez, x2 + ex, z2 + ez, rw + 1.4, -.03, .05, COL.curb);
         g.seg(x1 - ex, z1 - ez, x2 + ex, z2 + ez, rw, -.03, .065, COL.road);
       });
+      // roundabouts with a central fountain
+      (w.showRoads !== false ? (w.circles || []) : []).forEach(c => {
+        const N = 32, rc = c.r + c.w / 2;
+        for (let i = 0; i < N; i++) {
+          const a0 = i / N * Math.PI * 2, a1 = (i + 1.08) / N * Math.PI * 2;
+          g.seg(c.x + Math.cos(a0) * rc, c.z + Math.sin(a0) * rc, c.x + Math.cos(a1) * rc, c.z + Math.sin(a1) * rc, c.w, -.03, .066, COL.road);
+          g.seg(c.x + Math.cos(a0) * (c.r - .3), c.z + Math.sin(a0) * (c.r - .3), c.x + Math.cos(a1) * (c.r - .3), c.z + Math.sin(a1) * (c.r - .3), .6, -.03, .12, COL.stone);
+        }
+        const circ = (r, n) => [...Array(n)].map((_, i) => [c.x + Math.cos(i / n * Math.PI * 2) * r, c.z + Math.sin(i / n * Math.PI * 2) * r]);
+        g.extrude(circ(c.r - .5, 28), -.03, .08, [.42, .64, .36]);
+        g.extrude(circ(Math.min(4.6, c.r * .45), 20), .08, .75, COL.stone);
+        g.extrude(circ(Math.min(4.0, c.r * .4), 20), .75, .78, [.38, .6, .8]);
+        g.box(c.x, .78, c.z, .9, 2.4, .9, [.9, .88, .82]); g.sphere(c.x, 3.5, c.z, .7, [.92, .78, .35]);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.sphere(c.x + Math.cos(a) * (c.r - 2), .5, c.z + Math.sin(a) * (c.r - 2), .7, i % 2 ? [.85, .45, .55] : [.95, .8, .35], .7); }
+        occupied.push([c.x - rc - c.w, c.z - rc - c.w, c.x + rc + c.w, c.z + rc + c.w]);
+      });
       const nearRoad = (x, z, m) => roads.some(([x1, z1, x2, z2, rw]) => {
         const dx = x2 - x1, dz = z2 - z1, t = clamp(((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz || 1), 0, 1);
         return Math.hypot(x - (x1 + dx * t), z - (z1 + dz * t)) < rw / 2 + m;
@@ -338,11 +362,26 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
           const L = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(L / 8));
           for (let i = 0; i <= n; i++) { const t = i / n; g.box(lerp(x1, x2, t), 0, lerp(z1, z2, t), .6, 1.5, .6, [.8, .78, .72]); }
         };
-        side(B.x0, B.z0, B.x1, B.z0); side(B.x0, B.z0, B.x0, B.z1); side(B.x1, B.z0, B.x1, B.z1);
-        side(B.x0, B.z1, -gateHalf, B.z1); side(gateHalf, B.z1, B.x1, B.z1);
-        g.box(-gateHalf + .6, 0, B.z1, 1.4, 5, 1.4, [.85, .82, .74]); g.box(gateHalf - .6, 0, B.z1, 1.4, 5, 1.4, [.85, .82, .74]);
-        g.box(0, 5, B.z1, gateHalf * 2 + 1, 1.1, 1.2, [.32, .3, .3]);
-        this.labelsDef.push({ t: this.siteName ? '⛩ ' + this.siteName : 'Main Gate', p: [0, 7, B.z1], k: 'gate' });
+        if (BND) {
+          const G = w.gate || [0, B.z1]; let gateDone = false;
+          for (let i = 0; i < BND.length; i++) {
+            const a = BND[i], b = BND[(i + 1) % BND.length], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+            const t = ((G[0] - a[0]) * ux + (G[1] - a[1]) * uz), d = Math.abs((G[0] - a[0]) * uz - (G[1] - a[1]) * ux);
+            if (!gateDone && d < 6 && t > gateHalf && t < L - gateHalf) {
+              gateDone = true; const px = a[0] + ux * t, pz = a[1] + uz * t, rot = Math.atan2(uz, ux);
+              side(a[0], a[1], px - ux * gateHalf, pz - uz * gateHalf); side(px + ux * gateHalf, pz + uz * gateHalf, b[0], b[1]);
+              g.box(px - ux * (gateHalf - .7), 0, pz - uz * (gateHalf - .7), 1.4, 5.2, 1.4, [.16, .18, .32], rot); g.box(px + ux * (gateHalf - .7), 0, pz + uz * (gateHalf - .7), 1.4, 5.2, 1.4, [.16, .18, .32], rot);
+              g.box(px, 5.2, pz, gateHalf * 2 + 1, 1.2, 1.3, [.16, .18, .32], rot); g.box(px, 6.4, pz, 3, 1.4, .5, [.86, .7, .3], rot);
+              this.labelsDef.push({ t: this.siteName ? '👑 ' + this.siteName : 'Main Gate', p: [px, 8.5, pz], k: 'gate' });
+            } else side(a[0], a[1], b[0], b[1]);
+          }
+        } else {
+          side(B.x0, B.z0, B.x1, B.z0); side(B.x0, B.z0, B.x0, B.z1); side(B.x1, B.z0, B.x1, B.z1);
+          side(B.x0, B.z1, -gateHalf, B.z1); side(gateHalf, B.z1, B.x1, B.z1);
+          g.box(-gateHalf + .6, 0, B.z1, 1.4, 5, 1.4, [.85, .82, .74]); g.box(gateHalf - .6, 0, B.z1, 1.4, 5, 1.4, [.85, .82, .74]);
+          g.box(0, 5, B.z1, gateHalf * 2 + 1, 1.1, 1.2, [.32, .3, .3]);
+          this.labelsDef.push({ t: this.siteName ? '⛩ ' + this.siteName : 'Main Gate', p: [0, 7, B.z1], k: 'gate' });
+        }
       }
       // chapel
       if (w.showChapel !== false && w.chapel) {
@@ -377,7 +416,8 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
       }
       // trees
       if (w.showTrees !== false) {
-        const free = (x, z, m) => !occupied.some(o => x > o[0] - m && x < o[2] + m && z > o[1] - m && z < o[3] + m) && !nearRoad(x, z, 1.8) && !(Math.abs(x) < 10 && z > B.z1 - 6);
+        const GP = w.gate || [0, B.z1];
+        const free = (x, z, m) => inside(x, z) && !BLK.some(p => pointInPoly(x, z, p)) && !occupied.some(o => x > o[0] - m && x < o[2] + m && z > o[1] - m && z < o[3] + m) && !nearRoad(x, z, 1.8) && Math.hypot(x - GP[0], z - GP[1]) > 12;
         const tree = (x, z, s) => {
           const k = R();
           if (k < .45) { g.box(x, 0, z, .35 * s, 2.2 * s, .35 * s, COL.trunk); g.cone(x, 1.6 * s, z, 1.9 * s, 3 * s, 7, COL.pine); g.cone(x, 3.2 * s, z, 1.4 * s, 2.6 * s, 7, [.24, .48, .3]); }
@@ -400,8 +440,9 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
         // outside the fence
         for (let i = 0; i < 160; i++) {
           const a = R() * Math.PI * 2, d = 1 + R() * .5;
-          const x = Math.cos(a) * (W / 2 + 6 + R() * 50) * d, z = Math.sin(a) * (D / 2 + 6 + R() * 50) * d;
-          if (Math.abs(x) < 14 && z > 0) continue;
+          const cx0 = (B.x0 + B.x1) / 2, cz0 = (B.z0 + B.z1) / 2;
+          const x = cx0 + Math.cos(a) * (W / 2 + 6 + R() * 50) * d, z = cz0 + Math.sin(a) * (D / 2 + 6 + R() * 50) * d;
+          if (BND ? (pointInPoly(x, z, BND) || nearRoad(x, z, 3) || Math.hypot(x - GP[0], z - GP[1]) < 16) : (Math.abs(x) < 14 && z > 0)) continue;
           tree(x, z, .9 + R() * .7);
         }
       }
@@ -437,10 +478,12 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
           if (big) {
             const s = Math.sqrt(area) * .55;
             g.box(ce[0], .16, ce[1], s, 2.6, s, on ? [.86, .84, .79] : COL.dim, rot);
-            g.roof(ce[0], 2.76, ce[1], s * 1.1, s * 1.1, 1.2, on ? [.5, .46, .44] : COL.dim, rot);
+            g.box(ce[0], 2.76, ce[1], s * 1.12, .3, s * 1.12, on ? [.95, .95, .93] : COL.dim, rot);
+            const fx = (p0[0] + p1[0]) / 2, fz = (p0[1] + p1[1]) / 2, ddx = ce[0] - fx, ddz = ce[1] - fz, dl = Math.hypot(ddx, ddz) || 1, off = Math.min(dl, s / 2 + .05);
+            g.box(fx + ddx / dl * (dl - off), .16, fz + ddz / dl * (dl - off), s * .7, 2.9, .15, on ? [.14, .14, .16] : COL.dim, rot);
           } else if (l.status === 'sold') {
             const mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2, dx = ce[0] - mx, dz = ce[1] - mz, dl = Math.hypot(dx, dz) || 1;
-            g.box(mx + dx / dl * .3, .12, mz + dz / dl * .3, Math.min(el * .6, 1), .6, .16, sc, rot);
+            g.box(mx + dx / dl * .45, .12, mz + dz / dl * .45, Math.min(el * .7, .8), .07, .45, on ? [.36, .3, .26] : COL.dim, rot); // flat lawn marker
           }
         } else if (l.status === 'reserved' && on) {
           g.box(ce[0], .12, ce[1], .08, 1.3, .08, [.4, .3, .2]); g.box(ce[0] + .25, 1, ce[1], .5, .3, .03, COL.reserved);
@@ -479,8 +522,8 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
       }
     }
     home(instant) {
-      const B = this.bounds(), s = Math.max(B.x1 - B.x0, B.z1 - B.z0);
-      const st = { tx: (B.x0 + B.x1) / 2, tz: (B.z0 + B.z1) / 2 + s * .05, yaw: 0, pitch: 55 * Math.PI / 180, dist: s * 1.05 };
+      const B = this.bounds(), s = Math.max(B.x1 - B.x0, B.z1 - B.z0), yaw = +(this.world && this.world.homeYaw) || 0;
+      const st = { tx: (B.x0 + B.x1) / 2 + Math.sin(yaw) * s * .05, tz: (B.z0 + B.z1) / 2 + Math.cos(yaw) * s * .05, yaw, pitch: 55 * Math.PI / 180, dist: s * 1.05 };
       if (instant) Object.assign(this.cam, st); else this._anim(st);
       this.dirty = true;
     }
@@ -491,7 +534,7 @@ col=mix(col,tint,tintA);gl_FragColor=vec4(col,1.0);}`;
         const B = this.bounds();
         let x = this.cam.tx, z = this.cam.tz, yaw = this.cam.yaw;
         if (this.sel) { const c = centroid(this.sel.poly), k = 8 + Math.sqrt(Math.abs(polyArea(this.sel.poly))); x = c[0] + Math.sin(yaw) * k; z = c[1] + Math.cos(yaw) * k; }
-        else if (this.cam.dist > 90) { x = 0; z = B.z1 - 4; yaw = 0; }
+        else if (this.cam.dist > 90) { const G = this.world.gate, gy = this.world.gateYaw != null ? +this.world.gateYaw : 0; if (G) { x = G[0] - Math.sin(gy) * 7; z = G[1] - Math.cos(gy) * 7; yaw = gy; } else { x = 0; z = B.z1 - 4; yaw = 0; } }
         Object.assign(this.walk, { x: clamp(x, B.x0 + 1, B.x1 - 1), z: clamp(z, B.z0 + 1, B.z1 - 1), yaw, pitch: this.sel ? -.16 : -.04 });
         this.showHint('Drag to look around • Tap the ground to walk • Tap a lot to see details');
       } else {
