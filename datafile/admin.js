@@ -788,7 +788,7 @@
       this.bind(); this.resize(); this.fit(); this.side(); this.help();
       this._ro = new ResizeObserver(() => { this.resize(); this.draw(); }); this._ro.observe($('#meC'));
     },
-    B() { const w = this.w; if (w.mapImage && w.mapW) { const H = w.mapH || w.mapW * .75; return { x0: -w.mapW / 2, x1: w.mapW / 2, z0: -H / 2, z1: H / 2 }; } return { x0: -w.w / 2, x1: w.w / 2, z0: -w.d / 2, z1: w.d / 2 }; },
+    B() { const w = this.w; if (w.mapImage && w.mapW) { const H = w.mapH || w.mapW * .75; return { x0: -w.mapW / 2, x1: w.mapW / 2, z0: -H / 2, z1: H / 2 }; } if (w.boundary && w.boundary.length > 2) { const xs = w.boundary.map(p => p[0]), zs = w.boundary.map(p => p[1]); return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; } return { x0: -w.w / 2, x1: w.w / 2, z0: -w.d / 2, z1: w.d / 2 }; },
     resize() { const r = this.cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); this.dpr = d; this.cv.width = r.width * d; this.cv.height = r.height * d; this.W = r.width; this.H = r.height; },
     fit() { const B = this.B(); this.v = { x: (B.x0 + B.x1) / 2, z: (B.z0 + B.z1) / 2, s: Math.min(this.W / (B.x1 - B.x0), this.H / (B.z1 - B.z0)) * .9 || 3 }; this.draw(); },
     sx(x) { return (x - this.v.x) * this.v.s + this.W / 2; }, sy(z) { return (z - this.v.z) * this.v.s + this.H / 2; },
@@ -807,14 +807,19 @@
       const B = this.B(), w = this.w;
       if (this.img) c.drawImage(this.img, this.sx(B.x0), this.sy(B.z0), (B.x1 - B.x0) * this.v.s, (B.z1 - B.z0) * this.v.s);
       else {
-        c.fillStyle = '#b9d3a6'; c.fillRect(this.sx(B.x0), this.sy(B.z0), (B.x1 - B.x0) * this.v.s, (B.z1 - B.z0) * this.v.s);
+        const pth = p => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(this.sx(q[0]), this.sy(q[1])) : c.moveTo(this.sx(q[0]), this.sy(q[1]))); c.closePath(); };
+        if (w.boundary && w.boundary.length > 2) { pth(w.boundary); c.fillStyle = '#b9d3a6'; c.fill(); } else { c.fillStyle = '#b9d3a6'; c.fillRect(this.sx(B.x0), this.sy(B.z0), (B.x1 - B.x0) * this.v.s, (B.z1 - B.z0) * this.v.s); }
+        (w.blocks || []).forEach(p => { pth(p); c.fillStyle = '#9fc58c'; c.fill(); c.strokeStyle = '#d8d2c2'; c.lineWidth = 2; c.stroke(); });
         c.strokeStyle = 'rgba(0,0,0,.06)'; c.lineWidth = 1;
         for (let x = Math.ceil(B.x0 / 10) * 10; x <= B.x1; x += 10) { c.beginPath(); c.moveTo(this.sx(x), this.sy(B.z0)); c.lineTo(this.sx(x), this.sy(B.z1)); c.stroke(); }
         for (let z = Math.ceil(B.z0 / 10) * 10; z <= B.z1; z += 10) { c.beginPath(); c.moveTo(this.sx(B.x0), this.sy(z)); c.lineTo(this.sx(B.x1), this.sy(z)); c.stroke(); }
         if (w.showRoads !== false) (w.roads || []).forEach(r => { c.strokeStyle = '#8a8a8e'; c.lineWidth = r[4] * this.v.s; c.lineCap = 'square'; c.beginPath(); c.moveTo(this.sx(r[0]), this.sy(r[1])); c.lineTo(this.sx(r[2]), this.sy(r[3])); c.stroke(); });
+        if (w.showRoads !== false) (w.circles || []).forEach(o => { c.strokeStyle = '#8a8a8e'; c.lineWidth = o.w * this.v.s; c.beginPath(); c.arc(this.sx(o.x), this.sy(o.z), (o.r + o.w / 2) * this.v.s, 0, 7); c.stroke(); c.fillStyle = '#7fb3d6'; c.beginPath(); c.arc(this.sx(o.x), this.sy(o.z), Math.min(4, o.r * .4) * this.v.s, 0, 7); c.fill(); });
         if (w.showChapel !== false && w.chapel) { c.fillStyle = '#c47a5a'; c.fillRect(this.sx(w.chapel[0] - 7), this.sy(w.chapel[1] - 9), 14 * this.v.s, 22 * this.v.s); }
       }
-      c.strokeStyle = '#444'; c.lineWidth = 1.5; c.strokeRect(this.sx(B.x0), this.sy(B.z0), (B.x1 - B.x0) * this.v.s, (B.z1 - B.z0) * this.v.s);
+      c.strokeStyle = '#444'; c.lineWidth = 1.5;
+      if (!this.img && w.boundary && w.boundary.length > 2) { c.beginPath(); w.boundary.forEach((q, i) => i ? c.lineTo(this.sx(q[0]), this.sy(q[1])) : c.moveTo(this.sx(q[0]), this.sy(q[1]))); c.closePath(); c.stroke(); }
+      else c.strokeRect(this.sx(B.x0), this.sy(B.z0), (B.x1 - B.x0) * this.v.s, (B.z1 - B.z0) * this.v.s);
       const path = p => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(this.sx(q[0]), this.sy(q[1])) : c.moveTo(this.sx(q[0]), this.sy(q[1]))); c.closePath(); };
       c.lineWidth = 1;
       for (const l of this.lots) { path(l.poly); c.globalAlpha = .82; c.fillStyle = this.color(l); c.fill(); c.globalAlpha = 1; c.strokeStyle = 'rgba(0,0,0,.45)'; c.stroke(); }
@@ -929,6 +934,9 @@
         this.lots.forEach(l => l.poly = l.poly.map(p => [r2(p[0] * k), r2(p[1] * k)]));
         w.roads = (w.roads || []).map(r => [r2(r[0] * k), r2(r[1] * k), r2(r[2] * k), r2(r[3] * k), r[4]]);
         if (w.chapel) w.chapel = [r2(w.chapel[0] * k), r2(w.chapel[1] * k)]; if (w.office) w.office = [r2(w.office[0] * k), r2(w.office[1] * k)];
+        const sp = p => [r2(p[0] * k), r2(p[1] * k)];
+        if (w.boundary) w.boundary = w.boundary.map(sp); if (w.blocks) w.blocks = w.blocks.map(b => b.map(sp)); if (w.gate) w.gate = sp(w.gate);
+        if (w.circles) w.circles = w.circles.map(o => Object.assign({}, o, { x: r2(o.x * k), z: r2(o.z * k), r: r2(o.r * k) }));
       }
       this.v.s /= k; this.v.x *= k; this.v.z *= k; this.mark(); this.side(); this.draw(); toast('Scale updated — map is now ' + (w.mapImage ? w.mapW : w.w) + ' m wide');
     },

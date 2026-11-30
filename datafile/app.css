@@ -30,6 +30,8 @@ section{padding:64px 0}
 .nav nav a{padding:8px 11px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:15px}
 .nav nav a:not(.btn):hover{background:#ebe7dc}
 .nav nav a.btn{color:#fff;margin-left:6px}
+.logo-img img{height:54px;width:auto;display:block}
+.tcard .timg{max-width:none;width:calc(100% + 44px);margin:-22px -22px 14px;height:170px;object-fit:cover;border-radius:var(--r) var(--r) 0 0;display:block}
 .burger{display:none;background:none;border:0;font-size:26px;cursor:pointer;color:var(--ink)}
 @media(max-width:900px){.burger{display:block}.nav nav{position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 14px 16px;display:none}.nav nav.open{display:flex}.nav nav a{padding:12px}.nav nav a.btn{margin:8px 0 0}}
 /* hero */

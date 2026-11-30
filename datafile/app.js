@@ -108,7 +108,8 @@
     document.title = S.siteName + ' — Lots for Sale';
     document.documentElement.style.setProperty('--brand', S.themeColor || '#2f6b4f');
     const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = S.themeColor || '#2f6b4f';
-    $('#siteName').textContent = S.siteName; $('#logoText').textContent = S.logoText || S.siteName.split(/\s+/).map(w => w[0]).join('').slice(0, 3);
+    $('#siteName').textContent = S.siteName; const lg = $('#logoText');
+    if (S.logoImage) { lg.className = 'logo-img'; lg.innerHTML = `<img src="${esc(S.logoImage)}" alt="${esc(S.siteName)}">`; $('#siteName').hidden = true; } else { $('#siteName').hidden = false; lg.className = 'logo'; lg.textContent = S.logoText || S.siteName.split(/\s+/).map(w => w[0]).join('').slice(0, 3); }
     const an = $('#announce'); an.hidden = !S.announcement; an.textContent = S.announcement || '';
     $('#tagline').textContent = S.tagline || ''; $('#heroTitle').textContent = S.heroTitle || ''; $('#heroSub').textContent = S.heroSubtitle || '';
     const hb = $('#heroBg');
@@ -118,7 +119,7 @@
     $('#stats').innerHTML = `<div class="stat"><b>${av}</b><span>Lots available</span></div><div class="stat"><b>${lots.length}</b><span>Total lots</span></div>` + (isFinite(minP) ? `<div class="stat"><b>${money(minP)}</b><span>Starting price</span></div>` : '');
     $('#typeCards').innerHTML = (S.lotTypes || []).map((t, i) => {
       const n = lots.filter(l => l.type === t.name && l.status === 'available').length;
-      return `<div class="card tcard"><h3>${esc(t.name)}</h3><div class="sz">${esc(t.size)}</div><div class="pr"><small>from </small>${money(t.price)}</div><div class="av">${n} available</div><p>${esc(t.desc)}</p><button class="btn btn-line btn-sm" data-type="${i}">View on map</button></div>`;
+      return `<div class="card tcard">${t.img ? `<img class="timg" src="${esc(t.img)}" alt="">` : ''}<h3>${esc(t.name)}</h3><div class="sz">${esc(t.size)}</div><div class="pr"><small>from </small>${money(t.price)}</div><div class="av">${n} available</div><p>${esc(t.desc)}</p><button class="btn btn-line btn-sm" data-type="${i}">View on map</button></div>`;
     }).join('');
     $('#aboutText').textContent = S.about || '';
     $('#features').innerHTML = (S.features || []).map(f => `<div><div class="ic">${esc(f.icon)}</div><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></div>`).join('');

@@ -1,4 +1,4 @@
-# Memorial Park — 3D Lot Sales Website
+# Kingslake Memorial Park — 3D Lot Sales Website
 
 Interactive 3D map of a memorial park: visitors explore lots, see prices, reserve and book site visits.
 Staff work a reservation pipeline in the admin panel:
